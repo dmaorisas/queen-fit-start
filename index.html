@@ -194,15 +194,52 @@ document.getElementById('start-guide').addEventListener('click',()=>{
  render();
  window.scrollTo({top:0,behavior:'smooth'});
 });
-const SUBMISSION_ENDPOINT = '';
+const SUBMISSION_ENDPOINT = 'https://script.google.com/macros/s/AKfycbw707IpHLBergxOQW9eJ18PjnEGY9xDlwBsLSoC9-Xp-cNDh-4CSs_tgSgPukAsaEIH/exec';
+const queryParams=new URLSearchParams(window.location.search);
+const sessionKey='queen_fit_session_id';
+let sessionId=sessionStorage.getItem(sessionKey);
+if(!sessionId){
+ sessionId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'qf-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+ sessionStorage.setItem(sessionKey,sessionId);
+}
+function visitorContext(){
+ const width=window.innerWidth||screen.width||0;
+ return {
+   url:window.location.href,
+   referrer:document.referrer||'',
+   utm_source:queryParams.get('utm_source')||'',
+   utm_medium:queryParams.get('utm_medium')||'',
+   utm_campaign:queryParams.get('utm_campaign')||'',
+   utm_content:queryParams.get('utm_content')||'',
+   utm_term:queryParams.get('utm_term')||'',
+   language:navigator.language||'',
+   device:width<768?'Móvil':width<1100?'Tablet':'Escritorio',
+   session_id:sessionId
+ };
+}
+async function sendToQueenFit(payload){
+ await fetch(SUBMISSION_ENDPOINT,{
+   method:'POST',
+   mode:'no-cors',
+   keepalive:true,
+   headers:{'Content-Type':'text/plain;charset=utf-8'},
+   body:JSON.stringify(payload)
+ });
+}
+sendToQueenFit({event:'page_view',source:'Queen Fit Start',context:visitorContext(),website:''}).catch(()=>{});
 async function submitAnswers(){
  const next=document.getElementById('next');
  const error=document.getElementById('step-error');
- if(!SUBMISSION_ENDPOINT){ showCompleted(); return; }
  next.disabled=true; next.textContent='Enviando...';
  try{
-   const response=await fetch(SUBMISSION_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:'Queen Fit Start',submitted_at:new Date().toISOString(),answers})});
-   if(!response.ok) throw new Error('Error al guardar el formulario');
+   await sendToQueenFit({
+     event:'form_submission',
+     source:'Queen Fit Start',
+     submitted_at:new Date().toISOString(),
+     answers,
+     context:visitorContext(),
+     website:''
+   });
    showCompleted();
  }catch(e){
    error.textContent='No se pudieron enviar tus respuestas. Revisa tu conexión e inténtalo de nuevo.';
