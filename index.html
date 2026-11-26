@@ -197,21 +197,44 @@ document.getElementById('start-guide').addEventListener('click',()=>{
 const SUBMISSION_ENDPOINT = 'https://script.google.com/macros/s/AKfycbw707IpHLBergxOQW9eJ18PjnEGY9xDlwBsLSoC9-Xp-cNDh-4CSs_tgSgPukAsaEIH/exec';
 const queryParams=new URLSearchParams(window.location.search);
 const sessionKey='queen_fit_session_id';
+const attributionKey='queen_fit_first_touch';
 let sessionId=sessionStorage.getItem(sessionKey);
 if(!sessionId){
  sessionId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():'qf-'+Date.now()+'-'+Math.random().toString(36).slice(2);
  sessionStorage.setItem(sessionKey,sessionId);
 }
+function queryValue(name){
+ for(const [key,value] of queryParams.entries()){
+   if(key.toLowerCase()===name) return String(value||'').trim();
+ }
+ return '';
+}
+const incomingAttribution={
+ utm_source:queryValue('utm_source'),
+ utm_medium:queryValue('utm_medium'),
+ utm_campaign:queryValue('utm_campaign'),
+ utm_content:queryValue('utm_content'),
+ utm_term:queryValue('utm_term'),
+ referrer:document.referrer||'',
+ landing_url:window.location.href
+};
+let attribution={};
+try{attribution=JSON.parse(sessionStorage.getItem(attributionKey)||'{}')}catch(e){attribution={}}
+const hasIncomingUtm=['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].some(key=>incomingAttribution[key]);
+if(hasIncomingUtm||!attribution.landing_url){
+ attribution=incomingAttribution;
+ sessionStorage.setItem(attributionKey,JSON.stringify(attribution));
+}
 function visitorContext(){
  const width=window.innerWidth||screen.width||0;
  return {
-   url:window.location.href,
-   referrer:document.referrer||'',
-   utm_source:queryParams.get('utm_source')||'',
-   utm_medium:queryParams.get('utm_medium')||'',
-   utm_campaign:queryParams.get('utm_campaign')||'',
-   utm_content:queryParams.get('utm_content')||'',
-   utm_term:queryParams.get('utm_term')||'',
+   url:attribution.landing_url||window.location.href,
+   referrer:attribution.referrer||document.referrer||'',
+   utm_source:attribution.utm_source||'',
+   utm_medium:attribution.utm_medium||'',
+   utm_campaign:attribution.utm_campaign||'',
+   utm_content:attribution.utm_content||'',
+   utm_term:attribution.utm_term||'',
    language:navigator.language||'',
    device:width<768?'Móvil':width<1100?'Tablet':'Escritorio',
    session_id:sessionId
